@@ -221,6 +221,31 @@ Fix: find the two clients on the router. Remove the old lease or correct the sta
 Cause: a comment has a speed of zero, for example `0M/0M`.
 Fix: correct the comment on the router.
 
+### `LibreQoS topology source is <name>: LibreQoS does not read the lqosync files`
+
+Cause: a CRM integration (for example `uisp`) is the LibreQoS topology source. LibreQoS does not use the files of `lqosync`.
+Fix: in the LibreQoS web UI, select "Shaped devices" in Configuration, Integration, Topology Source. Read [LibreQoS network source](LibreQoS-Network-Source).
+
+### `LibreQoS topology source is unknown: <reason>`
+
+Cause: `lqosync` cannot read `[topology] source` from `/etc/libreqos/lqos.conf`. The reason tells why: the file does not exist, the file is not TOML, or the key is not in the file. The cycle continues and writes the files.
+Fix: make sure that the file exists and has a `[topology]` section with `source`. If the LibreQoS configuration is in a different file, set `lqos_conf` in `[libreqos]`.
+
+### `circuit <name> (<id>) has no IPv4 or a bad rate; it is not in libreqos_network.json`
+
+Cause: the client has no IPv4 address, or a rate is not a number. LibreQoS rejects all of `libreqos_network.json` for one such circuit. Thus `lqosync` does not put the client in that file. The client stays in `ShapedDevices.csv`.
+Fix: find the client on the router with `sudo lqosync devices <name>`. Give it an address.
+
+### The LibreQoS web UI shows "Complete Setup" with `NETWORK.JSON Missing`
+
+Cause: the LibreQoS source is `shaped_devices`, but LibreQoS moved `network.json` and `ShapedDevices.csv` to `/opt/libreqos/state/quarantine/legacy/`. This occurred after a return from the source `libreqos_network`.
+Fix: select "LibreQoS network" again in Configuration, Integration, Topology Source. Then run `sudo systemctl restart libreqos-lqosd libreqos-scheduler`. Read [LibreQoS network source](LibreQoS-Network-Source).
+
+### `changes: added N` in each cycle, with a Telegram message each time
+
+Cause: LibreQoS moves `network.json` and `ShapedDevices.csv` to its quarantine, and the `lqosync` version is older than the version that knows the source `libreqos_network`.
+Fix: install the current `lqosync` version. Read [Install and upgrade](Install-and-Upgrade).
+
 ### `the service has not run a cycle yet (no status.json)`
 
 Cause: the service did not finish its first cycle.
@@ -326,8 +351,10 @@ Fix: no fix is possible for that client. LibreQoS starts a new history for the n
 | `HTTP 400: ... chat not found` | The chat ID is not correct, or the bot is not in the chat. |
 | `cannot connect to Telegram: ...` | The host has no internet access or no DNS. |
 | `Telegram TLS failed: ...` | The TLS connection failed. Make sure that the host clock is correct. |
+| `Telegram send timed out` | Telegram did not answer in 10 s. |
+| `the queue is full; the message is dropped` | 32 messages wait for Telegram, because Telegram does not answer. Newer messages are lost until the queue has space. |
 
-NOTE: A Telegram error does not stop a cycle.
+NOTE: A Telegram error does not stop or delay a cycle. A separate task sends the messages in their order.
 
 ## 8. Go back to lqosync3
 

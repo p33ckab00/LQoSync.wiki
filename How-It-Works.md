@@ -4,23 +4,35 @@
 
 `lqosync run` (the systemd service) repeats one cycle. Each cycle does these steps:
 
-1. Read the PPPoE, DHCP and Hotspot clients from each router that has a source on.
+1. Read the LibreQoS topology source from `lqos.conf`. Read the PPPoE, DHCP and Hotspot clients from each router that has a source on.
 2. Calculate the speed of each client and the rate of each group node.
-3. Build `network.json` and `ShapedDevices.csv`. Keep the circuit ID of each client in `ids.json`.
-4. Phase 2: read the core router and write the `via-` address lists.
+3. Build `network.json`, `ShapedDevices.csv` and `libreqos_network.json`. Keep the circuit ID of each client in `ids.json`.
+4. Phase 2: read the core router and write the `via-` address lists. The read asks the router only for the `via-` lists and the range lists of `[[wan]]`.
 5. If the files changed: make a backup, write the files, and ask the LibreQoS scheduler to import them.
 6. Check that LibreQoS imported the files (control plane) and that the DPDK bridge applied them (dataplane).
 7. Write `status.json`. Send the Telegram messages.
 
 ```
-MikroTik routers --read--> lqosync --write--> network.json + ShapedDevices.csv
+MikroTik routers --read--> lqosync --write--> network.json + ShapedDevices.csv + libreqos_network.json
        ^                      |                      |
        |                      |                      +--import--> LibreQoS --> lqosd --> DPDK bridge
        |                      |                                                    |
    FSE-CORE <--via- lists-----+<-------------------check (control plane, dataplane)-+
 ```
 
+lqosync writes the two formats in each write cycle. LibreQoS reads only the format of its topology source: `shaped_devices` reads `network.json` and `ShapedDevices.csv`, `libreqos_network` reads `libreqos_network.json`. With the source `libreqos_network`, LibreQoS moves `network.json` and `ShapedDevices.csv` out of its folder. Thus lqosync then writes these two files to `/var/lib/lqosync/classic`. Read [LibreQoS network source](LibreQoS-Network-Source). A client without an IPv4 address is not in `libreqos_network.json`, because LibreQoS rejects all of the file for one device without an address. The cycle gives a warning for that client.
+
 A cycle with a change starts the next cycle after `scan_interval_active` (20 s). A cycle without a change starts the next cycle after `scan_interval_idle` (120 s).
+
+### Router events
+
+`lqosync` also keeps one `listen` session to each router that it reads. The router sends a message when a client connects or gets a new address. Then the next cycle starts after 2 s, and it does not wait for the idle interval.
+
+- An event is only a signal. The cycle always reads the full tables, so a lost or a repeated event cannot put wrong data in the files.
+- Two cycles are never nearer than `scan_interval_active`. Thus many events at the same time (for example after a router restart) use few cycles.
+- A disconnect does not start a cycle. The grace time handles it.
+- A changed speed, comment or profile does not start a cycle. The timer finds it.
+- `lqosync` examines each session every 30 s and connects again after a failure. During the failure, the timer still reads the router.
 
 ## Groups and nodes
 

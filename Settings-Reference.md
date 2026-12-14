@@ -9,8 +9,8 @@ All settings are in `/opt/lqosync/settings.toml`. The file must have owner `root
 
 | Key | Default | Meaning |
 |---|---|---|
-| `scan_interval_active` | `20` | Seconds to the next cycle after a cycle with a change |
-| `scan_interval_idle` | `120` | Seconds to the next cycle after a cycle without a change |
+| `scan_interval_active` | `20` | Seconds to the next cycle after a cycle with a change. Also the shortest time between two cycles when the router sends events. |
+| `scan_interval_idle` | `120` | Seconds to the next cycle after a cycle without a change. A router event starts the cycle earlier. |
 | `grace_seconds` | `600` | An offline client keeps its row and its circuit ID for this time |
 | `keep_backups` | `20` | Number of backup folders to keep |
 | `log_every_cycle` | `true` | `true`: the journal gets a `cycle:` line for each cycle. `false`: the journal gets only the cycles with an event. |
@@ -23,6 +23,9 @@ All settings are in `/opt/lqosync/settings.toml`. The file must have owner `root
 | `state_directory` | `/opt/libreqos/state` |
 | `analytics_socket` | `/dev/shm/libreqos-analytics.sock` |
 | `bridge_env` | `/etc/libreqos/bridge.env` |
+| `lqos_conf` | `/etc/libreqos/lqos.conf` |
+
+lqosync reads `[topology] source` from `lqos_conf` in each cycle. It shows the source in `lqosync status` and `lqosync check`. It never changes this file. If the source is not `shaped_devices` or `libreqos_network`, or if lqosync cannot read the file, each cycle gives a warning. The cycle continues.
 
 ## `[speed]`
 
@@ -71,7 +74,7 @@ A client that agrees with a rule is not shaped and gets no `via-` entry.
 |---|---|
 | `enabled` | `true` to send messages |
 | `bot_token`, `chat_id` | The bot and the chat |
-| `notify` | Events to send: `start`, `changes`, `errors`, `apply_failed`, `wan` |
+| `notify` | Events to send: `start`, `changes`, `errors`, `apply_failed`, `wan`. `changes` goes only when a circuit is added, updated or removed. A file change without a client change (for example a node rate) sends no message. |
 
 ## `[[router]]`
 
